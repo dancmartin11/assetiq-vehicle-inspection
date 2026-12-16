@@ -1,0 +1,23 @@
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Local settings
+.env
+.env.local
+.vscode/
+
+# Local data and generated outputs
+/data/local/
+/data/raw/
+/data/processed/
+/artifacts/
+/runs/
+*.pt
+*.pth
+*.onnx
