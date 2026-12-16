@@ -17,3 +17,17 @@ Reopen each representative timestamp to check that it leads back to the right de
 We will count duplicate entries, missed defects, false findings, and cases where one report row combines two distinct defects. We will define how to match report entries to reference findings before evaluating held-out clips.
 
 For the workflow comparison, we will time manual reporting and assisted review on comparable clips and check the finished reports against the same reference standard. The first development clip is for checking the annotation rules.
+
+## 2. Vehicle inspection evaluation
+
+Run SORT and ByteTrack on the same saved detector predictions. Compare the resulting draft reports by counting duplicate entries, missed defects, false findings, and rows that combine distinct defects. Define how each row matches a reference finding before evaluating held-out clips.
+
+Time manual reporting and assisted review on comparable clips. Check the finished reports against the same reference standard. Record the corrections reviewers make so we can see where the draft saves time and where it creates extra work.
+
+## 3. Tracking benchmark and runtime
+
+Use the labeled MOT17 sequence `MOT17-09-DPM` to check frame loading, annotation alignment, and track visualization. When adding sequences for evaluation, group variants by base sequence ID so the same footage cannot appear in two splits.
+
+Compare the trackers on the same detector predictions. Record IDF1 and identity switches alongside the sequence IDs and tracker settings.
+
+Measure runtime with detection, tracking, and video rendering active. Record the hardware, source frame rate, inference resolution, and processing rate in frames per second.
