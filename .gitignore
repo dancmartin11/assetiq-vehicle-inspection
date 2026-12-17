@@ -21,3 +21,6 @@ __pycache__/
 *.pt
 *.pth
 *.onnx
+
+# Results from evaluation runs
+/results/

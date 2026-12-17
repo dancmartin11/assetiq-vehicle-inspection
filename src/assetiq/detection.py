@@ -43,6 +43,16 @@ def sequence_key(sequence_name: str) -> str:
 def detection_run_dir(output_root: Path, sequence_name: str, model_name: str, imgsz: int, half: bool) -> Path:
     """
     Return the cache folder for one sequence and detector configuration.
+    
+    Args:
+        output_root: Root of the results folder.
+        sequence_name: MOT17 sequence name, such as 'MOT17-09-FRCNN'.
+        model_name: Ultralytics weights name or path, such as 'yolo11n.pt'.
+        imgsz: Inference size in pixels for the longest image side.
+        half: Run inference in FP16; only meaningful on a GPU.
+        
+    Returns:
+        Path to the folder where detections and timings are cached.
     """
     precision = 'fp16' if half else 'fp32'
     run_name = f'{Path(model_name).stem}_{imgsz}_{precision}'

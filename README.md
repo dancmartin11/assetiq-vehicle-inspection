@@ -21,6 +21,6 @@ MOT17 tells us whether identities are preserved. It does not tell us anything ab
 
 ## Status
 
-Scope, data sources, a MOT17 data audit and a cached YOLO detection run are in place. On an RTX 3060 laptop the detector processes 1080p frames at 32 to 40 FPS; early results are in [docs/evaluation.md](docs/evaluation.md). Tracking and identity evaluation are being added one verified step at a time; see [CHANGELOG.md](CHANGELOG.md).
+Scope, data sources, a MOT17 data audit, cached YOLO detections and all four trackers are in place. On the development sequence, MOT17-09, a motion model cut identity switches by more than half against plain overlap matching (27 against 61), and SORT, ByteTrack and the IoU matcher run 40% faster than the 30 FPS source on an RTX 3060 laptop. DeepSORT, with a general-purpose appearance model, gained nothing and fell below real time. Full tables are in [docs/evaluation.md](docs/evaluation.md). Speed settings and the held-out sequences come next; see [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 A later milestone will estimate market-specific repair-cost ranges against matched quotes or invoices.

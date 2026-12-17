@@ -30,7 +30,7 @@ Per-frame wall time includes reading the JPEG, preprocessing, inference and non-
 
 | Sequence | Resolution | Source FPS | Inference (ms, mean) | Wall time (ms, mean) | Wall time (ms, median) | Processed FPS (mean) |
 | --- | --- | --- | --- | --- | --- | --- |
-| MOT17-09 | 1920x1080 | 30 | 12.3 | 30.7 | 27.2 | 32.5 |
+| MOT17-09 | 1920x1080 | 30 | 8.9 | 23.5 | 20.0 | 42.6 |
 | MOT17-02 | 1920x1080 | 30 | 9.7 | 25.2 | 23.3 | 39.7 |
 | MOT17-04 | 1920x1080 | 30 | 11.1 | 27.1 | 24.9 | 37.0 |
 | MOT17-05 | 640x480 | 14 | 14.9 | 43.6 | 21.1 | 22.9 |
@@ -38,4 +38,34 @@ Per-frame wall time includes reading the JPEG, preprocessing, inference and non-
 | MOT17-11 | 1920x1080 | 30 | 10.5 | 25.0 | 23.1 | 40.0 |
 | MOT17-13 | 1920x1080 | 25 | 10.6 | 26.9 | 24.2 | 37.2 |
 
-Inference is less than half of the per-frame time; the rest is mostly decoding 1080p JPEGs from disk. MOT17-05's mean is pulled up by a few slow frames (its median is 21 ms), so medians are reported alongside means. On every sequence the detector processes frames faster than they arrive. Whether that still holds with tracking added is measured in the optimization step.
+Inference is less than half of the per-frame time; the rest is mostly decoding 1080p JPEGs from disk. MOT17-05's mean is pulled up by a few slow frames (its median is 21 ms), so medians are reported alongside means. MOT17-09 was detected again on 2026-12-17 after replacing the deprecated `half` argument, and that run is the one the trackers replay. One of its frames (190) stalled for 1,077 ms in post-processing, a one-off pause on the laptop rather than a property of the model; without it the mean is 21.5 ms. On every sequence the detector processes frames faster than they arrive. Whether that still holds with tracking added is measured in the optimization step.
+
+## 2. Tracking on MOT17-09
+
+Four trackers replayed the same cache (`yolo11n_640_fp32`, every frame) with their reference settings and a lost-track lifetime of 1 s (D009, D010). Run on 2026-12-17 with `python -m assetiq.tracking` and scored with `python -m assetiq.evaluation`. MOT17-09 has 26 real people.
+
+### 2.1 Identity and accuracy
+
+| Method | IDF1 | MOTA | ID switches | Fragmentations | False positives | Misses | Distinct IDs |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| IoU matcher | 0.510 | 0.559 | 61 | 145 | 142 | 2147 | 54 |
+| SORT | **0.557** | 0.528 | **27** | 96 | **89** | 2400 | 40 |
+| DeepSORT | 0.511 | 0.550 | 37 | 143 | 138 | 2222 | **28** |
+| ByteTrack | 0.545 | **0.579** | 35 | **66** | 218 | **1991** | 38 |
+
+The IoU matcher gave 26 people 54 identities, a little over two per person. In report terms, that is every scratch showing up twice. Adding a motion model was the largest single gain: SORT cut ID switches from 61 to 27, a 56% drop, and raised IDF1 from 0.510 to 0.557. A Kalman prediction lets a track coast through the frames where its box is missing or shifted, instead of starting over.
+
+ByteTrack had the best MOTA and the fewest misses, because its second pass turns weak boxes into tracked people. It paid for that with the most false positives, and its IDF1 landed just below SORT. DeepSORT produced the fewest distinct IDs (28, close to the 26 real people) but did not beat the IoU matcher on IDF1. With an ImageNet descriptor and a threshold tuned for a re-identification network, many correct appearance matches are rejected (D009), so the method falls back to overlap much of the time.
+
+These differences come from one sequence of 525 frames, and gaps of a few hundredths in IDF1 may not survive the held-out sequences. The ordering between the IoU matcher and the motion-based trackers is the clearer result.
+
+### 2.2 End-to-end runtime
+
+| Method | Detector (ms/frame) | Tracker (ms/frame) | Processed FPS | Real-time factor |
+| --- | --- | --- | --- | --- |
+| IoU matcher | 23.5 | 0.04 | 42.6 | 1.42 |
+| SORT | 23.5 | 0.27 | 42.1 | 1.40 |
+| DeepSORT | 23.5 | 18.6 | 23.8 | 0.79 |
+| ByteTrack | 23.5 | 0.28 | 42.1 | 1.40 |
+
+Three of the four trackers cost under a third of a millisecond per frame, so the detector sets the pace and the pipeline runs 40% faster than the 30 FPS source. DeepSORT's appearance step, a ResNet-18 pass over every box, almost doubles the per-frame time and drops it below real time. On this sequence it buys no identity gain for that cost, which is the outcome D004 said would let the vehicle experiment start with the cheaper trackers.

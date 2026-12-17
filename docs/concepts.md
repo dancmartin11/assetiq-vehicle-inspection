@@ -34,6 +34,18 @@ The audit also produced a lesson about occlusion. No scored track in MOT17 skips
 
 Every time a setting is adjusted after looking at a result, the result becomes a little less trustworthy as an estimate of performance on new data. Keeping the held-out sequences untouched until the settings are frozen (D006) is the same discipline as keeping a test set out of model training.
 
+## 6. Tracking by detection
+
+A detector looks at one frame at a time and has no idea that the person in frame 41 is the same person as in frame 40. A tracker supplies that memory. Every frame it does the same three things: predict where each known track should be now, compare those predictions with the new boxes, and decide which box continues which track. Boxes left over start new tracks; tracks left over are kept for a while in case the person reappears.
+
+The four trackers differ only in how they predict and compare. The IoU matcher predicts nothing and compares by overlap with the last box, so a person who moves quickly or is missed for one frame loses their ID. SORT predicts with a Kalman filter, which is why it holds IDs through short gaps. DeepSORT also compares what the crops look like, which should help after longer occlusions if the appearance model is good at telling people apart. ByteTrack keeps the comparison simple but lets weak boxes, the ones a detector half-sees during occlusion, extend an existing track. The deciding step in all four is the same Hungarian assignment used to score the detector.
+
+## 7. Reading the tracking scores
+
+MOTA counts three kinds of error, misses, false positives and identity switches, and divides by the number of true boxes. On MOT17 misses are usually by far the largest term, so MOTA mostly measures the detector. IDF1 instead finds the best one-to-one pairing between predicted and true identities over the whole video and asks how many detections carry the right ID. A tracker that keeps one ID per person for long stretches scores well even if it misses some frames.
+
+For AssetIQ, IDF1 is the closer analogue. A report that lists one scratch twice is wrong in the way IDF1 punishes, while a frame where the scratch was not detected matters little as long as it is found elsewhere. That is why trackers are ranked by IDF1 (D011), and why the count of distinct IDs against real people is reported next to it.
+
 ## Glossary
 
 Definitions are written for this project and kept short. Each one names the original paper or the official documentation it is based on; the full references are listed at the end.
@@ -44,13 +56,16 @@ Definitions are written for this project and kept short. Each one names the orig
 | ByteTrack | A tracker that associates confident detections first, then gives tracks that are still unmatched a second chance against low-score detections, instead of discarding those boxes. | Tracker comparison (D004) | [Zhang et al. 2022] |
 | CLEAR MOT metrics | The family of tracking scores that includes MOTA and MOTP, built on per-frame matching of predictions to ground truth. | Evaluation | [Bernardin and Stiefelhagen 2008] |
 | COCO | A large image dataset with 80 object categories. The YOLO weights used here were trained on it, and class 0 is `person`. | `detection.py` | [Lin et al. 2014] |
+| Chi-square gate | A threshold on the Mahalanobis distance taken from the chi-square distribution. With 4 measured values, 9.4877 is the 95% point, so a detection outside it is less than 5% likely under the track's motion prediction. | DeepSORT | [Wojke et al. 2017] |
 | Confidence score | The detector's estimate, between 0 and 1, that a box contains an object of the predicted class. A score floor decides which boxes are kept. | Detection cache (D008) | [Redmon et al. 2016] |
+| Cosine distance | One minus the cosine of the angle between two vectors. For unit-length appearance vectors it is 0 for identical directions and grows as crops look less alike. | DeepSORT | [Wojke et al. 2017] |
 | Data leakage | Information from the evaluation data influencing training or tuning, which makes results look better than they will be on new data. Holding sequences out until settings are frozen prevents it. | Splits (D006) | [Kaufman et al. 2012] |
 | DeepSORT | SORT extended with an appearance embedding, a matching cascade that favours recently seen tracks, and Mahalanobis gating on the motion prediction. | Tracker comparison (D004) | [Wojke et al. 2017] |
 | Distractor class | A MOT17 label (static person, person on vehicle, reflection, distractor) for objects a detector may reasonably find but that are not scored. Predictions matched to them are ignored, not penalized. | `mot.py`, `detection.py` | [Milan et al. 2016] |
 | Faster R-CNN | A two-stage detector: a region proposal network suggests candidate boxes, then a second network classifies and refines each one. Usually more accurate on small objects and slower than one-stage detectors. | Alternative in D007 | [Ren et al. 2015] |
 | FP16 (half precision) | Storing weights and activations in 16-bit floating point instead of 32-bit. On modern GPUs it roughly halves memory traffic and speeds up inference, usually with a negligible loss in accuracy. | Optimization (A5) | [Micikevicius et al. 2018] |
 | Fragmentation | The number of times a ground-truth trajectory is interrupted, meaning it switches from tracked to untracked and back. | Evaluation | [Li, Huang and Nevatia 2009] |
+| Frame stride | Processing only every n-th frame. Stride 2 halves the work per second of video, at the cost of larger motion between processed frames. | Optimization (A5) | Project definition |
 | HOTA | Higher Order Tracking Accuracy: a metric that balances detection, association and localization quality in one score, proposed because MOTA overweights detection and IDF1 overweights association. | Mentioned in evaluation | [Luiten et al. 2021] |
 | Hungarian algorithm | A method that finds the one-to-one assignment between two sets with the lowest total cost, in polynomial time. Trackers use it to pair predicted track positions with new detections. SciPy's `linear_sum_assignment` solves the same problem with a faster modern variant. | `geometry.match_by_cost` | [Kuhn 1955], [Munkres 1957], [SciPy] |
 | ID switch | A frame where the predicted identity assigned to a ground-truth object changes. In an inspection report, the equivalent is one scratch appearing as two findings. | Evaluation, research question | [Bernardin and Stiefelhagen 2008] |
@@ -60,6 +75,7 @@ Definitions are written for this project and kept short. Each one names the orig
 | Kalman filter | A recursive estimator that predicts the next state of a system from a motion model, then corrects the prediction with each new measurement, weighting both by their uncertainty. SORT uses a constant-velocity model of the box. | SORT, DeepSORT, ByteTrack | [Kalman 1960], [Bewley et al. 2016] |
 | Letterboxing | Resizing an image to the network's input size while keeping its aspect ratio, and padding the leftover area. `imgsz` sets that size. | `detection.py` | [Ultralytics docs] |
 | Mahalanobis distance | A distance that accounts for the uncertainty of an estimate, measured in standard deviations. DeepSORT uses it to reject detections that are implausibly far from a track's predicted position. | DeepSORT | [Wojke et al. 2017] |
+| Matching cascade | DeepSORT's order of association: tracks seen most recently are matched first, so a long-lost track with a vague position cannot take a box from a track seen one frame ago. | DeepSORT | [Wojke et al. 2017] |
 | MOTA | Multiple Object Tracking Accuracy: one minus the sum of misses, false positives and ID switches, divided by the number of ground-truth boxes. Dominated by detection quality. | Evaluation | [Bernardin and Stiefelhagen 2008] |
 | MOTP | Multiple Object Tracking Precision: the average overlap (or distance) between matched predictions and ground truth, a measure of localization only. | Evaluation | [Bernardin and Stiefelhagen 2008] |
 | Non-maximum suppression (NMS) | A post-processing step that keeps the highest-scoring box among heavily overlapping boxes and removes the rest, so one object yields one detection. | `detection.py` timing | [Neubeck and Van Gool 2006] |
@@ -68,6 +84,7 @@ Definitions are written for this project and kept short. Each one names the orig
 | Re-identification (re-ID) | Recognizing that an object seen now is the same one seen earlier, typically from appearance, after it left the view or was occluded. | DeepSORT, future defect tracking | [Zheng et al. 2016] |
 | ResNet | A deep convolutional network built from residual blocks, whose skip connections make very deep networks trainable. ResNet-18 is its smallest standard version. | `appearance.py` | [He et al. 2016] |
 | SORT | Simple Online and Realtime Tracking: a Kalman filter per track plus Hungarian matching on IoU, with no appearance model. Designed to be fast enough for real time. | Tracker comparison (D004) | [Bewley et al. 2016] |
+| Track confirmation | A new track is held as tentative until it has been matched for a few frames (`min_hits` in SORT, `n_init` in DeepSORT), which keeps one-frame false detections out of the output. | SORT, DeepSORT | [Bewley et al. 2016], [Wojke et al. 2017] |
 | Transfer learning | Reusing a model trained on one task as the starting point for another. AssetIQ uses COCO-trained YOLO weights without fine-tuning for the benchmark, and will fine-tune on damage data later. | D007, Phase B | [Yosinski et al. 2014] |
 | Visibility | A MOT17 ground-truth value between 0 and 1 giving the fraction of a person that is not occluded. | `mot.py` audit | [Milan et al. 2016] |
 | YOLO | You Only Look Once: a family of one-stage detectors that predict boxes and class scores for the whole image in a single network pass. `yolo11n` is the nano model of the Ultralytics YOLO11 release. | `detection.py` (D007) | [Redmon et al. 2016], [Ultralytics docs] |
