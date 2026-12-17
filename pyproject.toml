@@ -30,6 +30,7 @@ dev = [
 notebook = [
     "ipykernel>=6",
     "pillow>=10",
+    "matplotlib>=3.8",
 ]
 
 [tool.setuptools.packages.find]
