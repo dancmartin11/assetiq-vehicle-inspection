@@ -69,3 +69,24 @@ These differences come from one sequence of 525 frames, and gaps of a few hundre
 | ByteTrack | 23.5 | 0.28 | 42.1 | 1.40 |
 
 Three of the four trackers cost under a third of a millisecond per frame, so the detector sets the pace and the pipeline runs 40% faster than the 30 FPS source. DeepSORT's appearance step, a ResNet-18 pass over every box, almost doubles the per-frame time and drops it below real time. On this sequence it buys no identity gain for that cost, which is the outcome D004 said would let the vehicle experiment start with the cheaper trackers.
+
+## 3. Speed and accuracy on MOT17-09
+
+Each row changes one setting against the 640, FP32, stride 1 reference, except the last, which combines the two settings the sweep pointed to. Run on 2026-12-17. Detection recall is measured at a score floor of 0.1; IDF1 and real-time factor are shown for SORT and ByteTrack, the two best trackers on identity.
+
+| Setting | Recall | Detector (ms/frame) | SORT IDF1 | SORT real-time factor | ByteTrack IDF1 | ByteTrack real-time factor |
+| --- | --- | --- | --- | --- | --- | --- |
+| 320 | 0.620 | 21.4 | 0.448 | 1.54 | 0.440 | 1.54 |
+| 640 (reference) | 0.705 | 23.5 | 0.557 | 1.41 | 0.545 | 1.40 |
+| 640, FP16 | 0.705 | 29.4 | 0.557 | 1.11 | 0.547 | 1.12 |
+| 640, stride 2 | 0.705 | 21.7 | 0.578 | 3.04 | 0.565 | 2.99 |
+| 960 | 0.730 | 31.8 | **0.627** | 1.04 | 0.597 | 1.03 |
+| 1280 | 0.732 | 33.2 | 0.600 | 0.99 | 0.571 | 0.99 |
+| **960, stride 2 (frozen)** | 0.730 | 27.4 | 0.598 | **2.40** | **0.602** | **2.40** |
+
+Input size is the setting that matters. From 640 to 960 the detector recovers people it had been missing and every tracker gains: SORT by 7 points of IDF1, ByteTrack by 5, and MOTA rises from about 0.53 to 0.61 for SORT. From 960 to 1280 recall barely moves and IDF1 drops, while the pipeline slips under real time. At 320 the small and distant people disappear first, as the audit predicted, and identity scores fall by 11 points.
+
+Half precision produced the same boxes as FP32 and was slower on this run. For a nano model the network is only about 9 ms of a frame whose time goes mostly to reading and resizing a 1080p JPEG, so halving the arithmetic cannot show, and the extra time is within run-to-run variation on the laptop. Processing every second frame was close to free for identity on a static camera at 30 FPS, and it tripled the headroom.
+
+The frozen setting, 960 with stride 2, keeps most of the 960 gain and runs 2.4 times faster than the video. It also brings DeepSORT into real time (factor 1.62, IDF1 0.551), so all four trackers can be compared on the held-out sequences under the same real-time condition (D012). Stride 2 rows are scored on the 263 processed frames only, which makes their IDF1 close to, but not strictly comparable with, the stride 1 rows. Detector time differs between the 960 rows for the same reason: it is the mean over the frames each run processed.
+

@@ -8,6 +8,10 @@ Notable changes to AssetIQ are recorded here. The format follows
 
 ### Added
 
+- Speed and accuracy sweep on MOT17-09 (input size 320 to 1280, FP16,
+  stride 2) in `docs/evaluation.md`, section 3, and decision D012, which
+  freezes input size 960 with stride 2 for the held-out run.
+
 - `assetiq.tracking`: IoU matcher, SORT, DeepSORT and ByteTrack written in
   the package, replayed on cached detections
   (`python -m assetiq.tracking`), with tracks saved in the MOTChallenge format.

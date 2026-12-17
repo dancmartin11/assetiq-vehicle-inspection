@@ -165,3 +165,15 @@ References:
 - [Bernardin and Stiefelhagen, Evaluating Multiple Object Tracking Performance: The CLEAR MOT Metrics](https://doi.org/10.1155/2008/246309)
 - [Luiten et al., HOTA](https://arxiv.org/abs/2009.07736)
 - [py-motmetrics](https://github.com/cheind/py-motmetrics)
+
+## D012. Freeze the detector at input size 960 and process every second frame
+
+Status: Accepted, 2026-12-17.
+
+The course asks for a pipeline that runs in real time, and D007 left recall as the detector's weak point. The optimization step had to find the setting that tracks identities best while still keeping pace with the video, and it had to do so on MOT17-09 alone.
+
+We changed one setting at a time against the 640, FP32, every-frame reference, then tested the one combination the results pointed to. The rule, written down before the sweep in the methodology, was to take the best IDF1 among settings with a real-time factor of at least 1. Input size mattered most. At 960 the detector found 73% of scored people instead of 70.5%, and SORT's IDF1 rose from 0.557 to 0.627. Going on to 1280 added almost no recall and fell just below real time. At 320 recall dropped to 62% and IDF1 with it. Half precision changed nothing in the boxes and did not speed up a nano model whose frame time is mostly JPEG decoding.
+
+Taken alone, 960 passed the rule with a real-time factor of 1.04, a margin a single stall or a crowded held-out scene could erase. Processing every second frame at 960 raised the factor to 2.4 for SORT and ByteTrack and to 1.6 for DeepSORT, which made all four trackers real-time for the first time. IDF1 stayed close: SORT 0.598 and ByteTrack 0.602, against 0.627 and 0.597 at stride 1. We froze `yolo11n_960_fp32` with stride 2 for every tracker, and gave up about 3 points of SORT's IDF1 in exchange for twice the speed headroom.
+
+Two caveats travel with this choice. At stride 2 only half the frames are scored, so its IDF1 is not computed on the same frames as the stride 1 rows. And MOT17-05, filmed at 14 FPS, will be processed at 7 frames per second, where people move twice as far between processed frames. The held-out run will show whether that hurts the moving-camera sequences; if it does, it will be reported, not retuned.

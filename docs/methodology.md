@@ -58,6 +58,10 @@ Each run writes three files under `results/mot17/<sequence>/tracks/<detection ru
 
 Runtime is reported end to end. Detector time per frame comes from the cache, tracker time from the run, and their sum gives the processed frame rate. Multiplying by the stride and dividing by the source frame rate gives the real-time factor; at 1 or more the pipeline keeps pace with live video. Results are in [evaluation.md](evaluation.md).
 
-### 3.6 Planned optimization
+### 3.6 Optimization
 
-On MOT17-09 only, vary one setting at a time against the 640, FP32, stride 1 reference: input size (320, 960, 1280), half precision at 640, and processing every second frame. Each setting is reported with its IDF1 and its real-time factor, so a speed gain is never shown without its cost. The setting with the best IDF1 among those that keep a real-time factor of at least 1 is frozen and run once on the six held-out sequences.
+On MOT17-09 only, one setting at a time was changed against the 640, FP32, stride 1 reference: input size (320, 960, 1280), half precision at 640, and processing every second frame. Each detector setting got its own cache, and all four trackers replayed every cache, so each speed setting is reported with its IDF1. The rule fixed in advance was to keep the best IDF1 among settings with a real-time factor of at least 1. Input size 960 met it only narrowly, so the combination of 960 and stride 2 was also run. That combination was frozen (D012). Results are in [evaluation.md](evaluation.md), section 3.
+
+### 3.7 Planned held-out run
+
+Detect the six held-out sequences once at the frozen setting, replay all four trackers with stride 2, and score them with the same evaluation command. Report each sequence, then the mean over static and over moving cameras. No setting is changed after this run.
