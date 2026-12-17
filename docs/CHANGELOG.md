@@ -8,6 +8,15 @@ Notable changes to AssetIQ are recorded here. The format follows
 
 ### Added
 
+- `assetiq.visualization`: annotated MP4 per tracker run, with track IDs
+  and the measured frame rate.
+- `assetiq.live`: detection and tracking on each new frame with an on-screen
+  frame rate, for a live demo on a sequence or video file.
+- `assetiq.summary`: one configuration's metrics across sequences, averaged
+  by static and moving camera.
+- Held-out results on six MOT17 sequences in `docs/evaluation.md`, section 4,
+  and decision D013 on which trackers carry into the vehicle phase.
+
 - Speed and accuracy sweep on MOT17-09 (input size 320 to 1280, FP16,
   stride 2) in `docs/evaluation.md`, section 3, and decision D012, which
   freezes input size 960 with stride 2 for the held-out run.

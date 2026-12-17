@@ -46,6 +46,12 @@ MOTA counts three kinds of error, misses, false positives and identity switches,
 
 For AssetIQ, IDF1 is the closer analogue. A report that lists one scratch twice is wrong in the way IDF1 punishes, while a frame where the scratch was not detected matters little as long as it is found elsewhere. That is why trackers are ranked by IDF1 (D011), and why the count of distinct IDs against real people is reported next to it.
 
+## 8. Why the development winner lost on held-out data
+
+SORT was the best tracker on MOT17-09 and the worst on the held-out mean. Nothing was wrong with the code; the development sequence simply did not contain the problem that decided the held-out ranking. MOT17-09 is filmed from a fixed camera, where people move smoothly across a still background and a constant-velocity Kalman filter predicts them well. Four of the six held-out sequences are filmed while the camera moves. Then every box shifts with the camera, the filter's predictions land in the wrong place, and a tracker that relies on motion alone breaks identities. DeepSORT's appearance cue does not care where the camera points, which is why it won every moving-camera sequence.
+
+This is the reason for holding data out (section 5). Had all seven sequences been used for tuning, the moving-camera weakness would have been tuned around instead of discovered. It is also a direct lesson for AssetIQ: a walk-around video is all camera motion, so the tracker has to be judged on moving-camera footage.
+
 ## Glossary
 
 Definitions are written for this project and kept short. Each one names the original paper or the official documentation it is based on; the full references are listed at the end.
@@ -54,6 +60,7 @@ Definitions are written for this project and kept short. Each one names the orig
 | --- | --- | --- | --- |
 | Appearance embedding | A fixed-length vector computed from an image crop so that crops of the same object land close together. DeepSORT compares embeddings with cosine distance to re-identify a person after occlusion. | `appearance.py`, DeepSORT | [Wojke et al. 2017] |
 | ByteTrack | A tracker that associates confident detections first, then gives tracks that are still unmatched a second chance against low-score detections, instead of discarding those boxes. | Tracker comparison (D004) | [Zhang et al. 2022] |
+| Camera motion compensation | Estimating how the whole image moved between two frames, usually from background feature points, and removing that motion before predicting where each track should be. It helps motion-based trackers on footage from a moving camera. | D013, Phase B | [Aharon et al. 2022] |
 | CLEAR MOT metrics | The family of tracking scores that includes MOTA and MOTP, built on per-frame matching of predictions to ground truth. | Evaluation | [Bernardin and Stiefelhagen 2008] |
 | COCO | A large image dataset with 80 object categories. The YOLO weights used here were trained on it, and class 0 is `person`. | `detection.py` | [Lin et al. 2014] |
 | Chi-square gate | A threshold on the Mahalanobis distance taken from the chi-square distribution. With 4 measured values, 9.4877 is the 95% point, so a detection outside it is less than 5% likely under the track's motion prediction. | DeepSORT | [Wojke et al. 2017] |
@@ -91,6 +98,7 @@ Definitions are written for this project and kept short. Each one names the orig
 
 ## References
 
+- [Aharon et al. 2022] N. Aharon, R. Orfaig and B.-Z. Bobrovsky, "BoT-SORT: Robust Associations Multi-Pedestrian Tracking," 2022. [arXiv:2206.14651](https://arxiv.org/abs/2206.14651)
 - [Bernardin and Stiefelhagen 2008] K. Bernardin and R. Stiefelhagen, "Evaluating Multiple Object Tracking Performance: The CLEAR MOT Metrics," EURASIP Journal on Image and Video Processing, 2008. [doi:10.1155/2008/246309](https://doi.org/10.1155/2008/246309)
 - [Bewley et al. 2016] A. Bewley, Z. Ge, L. Ott, F. Ramos and B. Upcroft, "Simple Online and Realtime Tracking," ICIP 2016. [arXiv:1602.00763](https://arxiv.org/abs/1602.00763)
 - [Everingham et al. 2010] M. Everingham, L. Van Gool, C. K. I. Williams, J. Winn and A. Zisserman, "The PASCAL Visual Object Classes (VOC) Challenge," International Journal of Computer Vision, 88(2), 2010. [doi:10.1007/s11263-009-0275-4](https://doi.org/10.1007/s11263-009-0275-4)

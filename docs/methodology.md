@@ -62,6 +62,12 @@ Runtime is reported end to end. Detector time per frame comes from the cache, tr
 
 On MOT17-09 only, one setting at a time was changed against the 640, FP32, stride 1 reference: input size (320, 960, 1280), half precision at 640, and processing every second frame. Each detector setting got its own cache, and all four trackers replayed every cache, so each speed setting is reported with its IDF1. The rule fixed in advance was to keep the best IDF1 among settings with a real-time factor of at least 1. Input size 960 met it only narrowly, so the combination of 960 and stride 2 was also run. That combination was frozen (D012). Results are in [evaluation.md](evaluation.md), section 3.
 
-### 3.7 Planned held-out run
+### 3.7 Held-out run
 
-Detect the six held-out sequences once at the frozen setting, replay all four trackers with stride 2, and score them with the same evaluation command. Report each sequence, then the mean over static and over moving cameras. No setting is changed after this run.
+The six held-out sequences were detected once at the frozen setting, replayed through all four trackers with stride 2, and scored with the same evaluation command. `python -m assetiq.summary` stacks the per-sequence metrics of one configuration and averages them over static and over moving cameras, with each sequence counted once. No setting was changed after this run. Results are in [evaluation.md](evaluation.md), section 4.
+
+### 3.8 Video and live demo
+
+`python -m assetiq.visualization` turns a tracker run into an MP4: every processed frame with its track boxes and IDs, plus a status line with the method, frame time and the frame rate measured on that frame. Playback runs at the source frame rate divided by the stride, so the video moves at real speed and shows exactly what the tracker saw.
+
+`python -m assetiq.live` runs the detector and a tracker together on each new frame, from a MOT17 folder or any video file, and shows the result in a window with a smoothed frame rate and real-time factor. Unlike the benchmark, it does not replay cached detections, so the number on screen is the speed of detection plus tracking as a live system would run them. Reading the frame from disk is outside the timer, since a camera delivers frames already decoded.

@@ -177,3 +177,17 @@ We changed one setting at a time against the 640, FP32, every-frame reference, t
 Taken alone, 960 passed the rule with a real-time factor of 1.04, a margin a single stall or a crowded held-out scene could erase. Processing every second frame at 960 raised the factor to 2.4 for SORT and ByteTrack and to 1.6 for DeepSORT, which made all four trackers real-time for the first time. IDF1 stayed close: SORT 0.598 and ByteTrack 0.602, against 0.627 and 0.597 at stride 1. We froze `yolo11n_960_fp32` with stride 2 for every tracker, and gave up about 3 points of SORT's IDF1 in exchange for twice the speed headroom.
 
 Two caveats travel with this choice. At stride 2 only half the frames are scored, so its IDF1 is not computed on the same frames as the stride 1 rows. And MOT17-05, filmed at 14 FPS, will be processed at 7 frames per second, where people move twice as far between processed frames. The held-out run will show whether that hurts the moving-camera sequences; if it does, it will be reported, not retuned.
+
+## D013. Carry ByteTrack and DeepSORT into the vehicle phase, and upgrade the appearance model
+
+Status: Accepted, 2026-12-17.
+
+The MOT17 benchmark existed to tell us which tracking layer to build the vehicle inspection on (D003). After the held-out run there is an answer, and it is not the one the development sequence suggested.
+
+SORT had the best IDF1 on MOT17-09 and the worst mean on the six held-out sequences (0.388). ByteTrack won both held-out static scenes, and DeepSORT won all four moving-camera scenes, with the fewest identity switches overall (28 per sequence on average, against 43 for SORT and 157 for the IoU matcher). A walk-around inspection is filmed by a camera that moves the whole time, often faster and closer than MOT17's moving sequences, so the moving-camera result carries the most weight for AssetIQ.
+
+We keep two trackers for the vehicle work. DeepSORT is the primary candidate, because appearance is what kept identities when camera motion broke the motion model. ByteTrack is the fast fallback and the better choice whenever the camera is fixed, such as a drive-through inspection gate. SORT and the IoU matcher stay in the package as baselines.
+
+The appearance model is the clearest upgrade. Our DeepSORT won on moving cameras with an ImageNet ResNet-18 at a cosine threshold tuned for a different network (D009), so its result is a lower bound. For pedestrians, a re-identification network such as OSNet is the natural replacement. For defects, the descriptor will have to be learned or adapted on damage crops, since two scratches can look alike while the panel around them does not. Camera motion compensation, which estimates the global image motion between frames and removes it before the Kalman prediction, is the second upgrade to test, and could help SORT and ByteTrack as much as appearance helped DeepSORT.
+
+These conclusions rest on six sequences of about 300 to 525 processed frames each, scored with our own preprocessing rather than TrackEval (D011). They decide where to start the vehicle phase. They do not support a claim about which tracker is best on MOT17.

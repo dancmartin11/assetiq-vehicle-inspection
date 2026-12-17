@@ -90,3 +90,66 @@ Half precision produced the same boxes as FP32 and was slower on this run. For a
 
 The frozen setting, 960 with stride 2, keeps most of the 960 gain and runs 2.4 times faster than the video. It also brings DeepSORT into real time (factor 1.62, IDF1 0.551), so all four trackers can be compared on the held-out sequences under the same real-time condition (D012). Stride 2 rows are scored on the 263 processed frames only, which makes their IDF1 close to, but not strictly comparable with, the stride 1 rows. Detector time differs between the 960 rows for the same reason: it is the mean over the frames each run processed.
 
+
+## 4. Held-out sequences
+
+The frozen setting (`yolo11n_960_fp32`, stride 2, reference tracker settings, 1 s lost-track lifetime) was run once on the six held-out sequences on 2026-12-17, with nothing changed afterwards (D006, D012). MOT17-09 is shown for comparison only.
+
+### 4.1 IDF1 per sequence
+
+| Sequence | Camera | Detector recall at 0.1 | IoU matcher | SORT | DeepSORT | ByteTrack |
+| --- | --- | --- | --- | --- | --- | --- |
+| MOT17-09 (dev) | Static | 0.730 | 0.483 | 0.598 | 0.551 | **0.602** |
+| MOT17-02 | Static | 0.431 | 0.287 | 0.304 | 0.309 | **0.339** |
+| MOT17-04 | Static | 0.594 | 0.451 | 0.447 | 0.440 | **0.494** |
+| MOT17-05 | Moving | 0.679 | 0.524 | 0.478 | **0.528** | 0.490 |
+| MOT17-10 | Moving | 0.637 | 0.353 | 0.327 | **0.402** | 0.336 |
+| MOT17-11 | Moving | 0.672 | 0.589 | 0.523 | **0.609** | 0.511 |
+| MOT17-13 | Moving | 0.556 | 0.211 | 0.253 | **0.280** | 0.259 |
+
+### 4.2 Means over held-out sequences
+
+Each sequence counts once.
+
+| Camera | Method | IDF1 | MOTA | ID switches | Fragmentations | Processed FPS | Real-time factor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Static (2) | IoU matcher | 0.369 | 0.273 | 48.5 | 227.0 | 46.6 | 3.10 |
+| Static (2) | SORT | 0.375 | 0.255 | 24.5 | 117.0 | 45.7 | 3.05 |
+| Static (2) | DeepSORT | 0.374 | 0.258 | 29.0 | 168.0 | 25.1 | 1.68 |
+| Static (2) | ByteTrack | **0.417** | 0.288 | **20.0** | **58.0** | 45.7 | 3.04 |
+| Moving (4) | IoU matcher | 0.419 | 0.377 | 211.5 | 145.8 | 45.3 | 4.09 |
+| Moving (4) | SORT | 0.395 | 0.348 | 51.5 | 85.0 | 44.7 | 4.03 |
+| Moving (4) | DeepSORT | **0.455** | 0.365 | **27.8** | 89.0 | 30.5 | 2.78 |
+| Moving (4) | ByteTrack | 0.399 | 0.369 | 65.8 | **64.0** | 44.8 | 4.05 |
+| All six | IoU matcher | 0.403 | 0.342 | 157.2 | 172.8 | 45.7 | 3.76 |
+| All six | SORT | 0.388 | 0.317 | 42.5 | 95.7 | 45.0 | 3.70 |
+| All six | DeepSORT | **0.428** | 0.330 | **28.2** | 115.3 | 28.7 | 2.41 |
+| All six | ByteTrack | 0.405 | 0.342 | 50.5 | **62.0** | 45.1 | 3.71 |
+
+### 4.3 Identities created against people present
+
+| Sequence | People | IoU matcher | SORT | DeepSORT | ByteTrack |
+| --- | --- | --- | --- | --- | --- |
+| MOT17-02 | 62 | 75 | 47 | 49 | 40 |
+| MOT17-04 | 83 | 117 | 86 | 78 | 67 |
+| MOT17-05 | 133 | 172 | 120 | 99 | 94 |
+| MOT17-10 | 57 | 163 | 111 | 71 | 87 |
+| MOT17-11 | 75 | 93 | 63 | 51 | 52 |
+| MOT17-13 | 110 | 309 | 78 | 59 | 90 |
+
+A count below the number of people does not mean perfect tracking: people the detector never finds get no identity at all. The count is most telling where it runs far above the truth.
+
+### 4.4 What the held-out run shows
+
+The first lesson is the size of the drop. Every tracker lost about 0.2 of IDF1 between MOT17-09 and the held-out mean. The settings were not overfitted in any detailed way, since only input size and stride were chosen on MOT17-09, but MOT17-09 is the easiest sequence in the audit: large, mostly visible people and a camera that never moves. On MOT17-02, where the median person is 26% visible, the detector found 43% of people and no tracker passed 0.34. Detection recall caps identity scores, and that cap differs more between scenes than between trackers.
+
+The second lesson is that the ranking found on the development sequence did not hold. SORT led on MOT17-09 and came last on the held-out mean. Two trackers split the held-out sequences cleanly: ByteTrack won both static scenes, and DeepSORT won all four moving-camera scenes, even with an appearance model that was never trained to tell people apart. The reason is the motion model. A constant-velocity Kalman filter assumes that a person who walked right will keep walking right. When the camera itself pans or walks, every box in the image moves for a reason the filter cannot see, the predictions miss, and a tracker that leans on motion alone breaks identities. Appearance does not depend on where the camera is pointing, so it keeps identities through those moments. On moving cameras DeepSORT averaged 28 ID switches against SORT's 52 and the IoU matcher's 212.
+
+The IoU matcher looks competitive on moving-camera IDF1 (0.419) because it reports every confident box from its first frame, while SORT and DeepSORT wait for three matches before reporting a track. Its identity count tells the rest of the story: on MOT17-13 it created 309 identities for 110 people, almost three per person, where DeepSORT created 59. In an inspection report, that is the difference between one entry per scratch and three.
+
+All 24 runs kept pace with the video. The slowest was DeepSORT on MOT17-04, with about 45 people per frame to embed, at 1.40 times real time.
+
+### 4.5 Live demo
+
+`python -m assetiq.live` on MOT17-11 with SORT at the frozen setting showed between 49.7 and 65 FPS on screen during a first run, 4.4 times real time at its peak. A second run straight afterwards averaged 26.1 FPS and logged an Ultralytics warning that non-maximum suppression exceeded its time limit, a sign that the GPU was briefly slowed or shared rather than a change in the code. The live counter times detection and tracking only; reading the next frame from disk happens outside the timer, which is why it runs higher than the benchmark figures above, which include decoding. Both runs stayed above real time, but the spread between them is a reminder that a laptop's speed depends on power, temperature and whatever else it is running.
+
