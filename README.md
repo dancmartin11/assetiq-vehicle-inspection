@@ -1,5 +1,15 @@
 # AssetIQ: Intelligent Vehicle Inspection System
 
+[![Tests](https://github.com/dancmartin11/assetiq-vehicle-inspection/actions/workflows/tests.yml/badge.svg)](https://github.com/dancmartin11/assetiq-vehicle-inspection/actions/workflows/tests.yml)
+
+| At a glance | |
+| --- | --- |
+| **Question** | Can tracking cut duplicate findings in a walk-around inspection report without hiding distinct defects? |
+| **Data** | MOT17 pedestrian benchmark for the tracking layer; licensed vehicle damage video is still being arranged |
+| **Method** | YOLO11 detections cached once, then IoU matching, SORT, DeepSORT and ByteTrack compared on identical inputs; settings tuned on one sequence, tested once on six held-out sequences |
+| **Result** | On MOT17-13, DeepSORT created 59 identities for 110 people, against 309 for plain overlap matching. DeepSORT won all four moving-camera scenes |
+| **Status** | Release 0.2.0: tracking benchmark complete. Vehicle damage phase in progress |
+
 A lease return inspection usually ends with a walk around the car, a phone full of photos and a checklist typed up afterwards. The same scratch shows up in a dozen frames. If software counts each sighting as a new finding, the report inflates and so does any repair estimate. If it lumps two nearby scratches together, real damage disappears.
 
 AssetIQ is a computer vision project that turns an exterior walk-around video into a draft report with one entry per distinct visible finding, each linked back to the frames that show it. An inspector reviews the draft and signs it off. The same idea applies to fleet returns, insurance evidence and used-car condition reports.
