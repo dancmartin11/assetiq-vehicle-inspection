@@ -26,12 +26,28 @@ Time manual reporting and assisted review on comparable clips. Check the finishe
 
 MOT17 ships each of its seven training sequences three times, with folder suffixes `-DPM`, `-FRCNN` and `-SDP`. The images and ground truth are identical across the three; only the bundled public detections differ. AssetIQ runs its own detector, so the variant does not affect any result here. We use the `-FRCNN` folders throughout. When sequences are split between development and evaluation, the split is made by base sequence ID, so the same footage can never appear on both sides.
 
-The first sequence extracted is `MOT17-09-FRCNN`, stored under `data/raw/mot17/MOT17/train/`. Its audit is the next step.
+All seven training sequences were extracted and audited on 2026-12-16 with `python -m assetiq.mot`. The audit table and the archive checksum are in the data card ([data/README.md](../data/README.md)). Three findings shape the experiments that follow.
 
-### 3.2 Planned comparison
+First, occlusion lives in the visibility column, not in missing frames. Every scored track is continuous from its first to its last frame, because MOT17 annotators kept drawing a box while a person was hidden and recorded how much of them was visible. In MOT17-02 the median scored box is only 26% visible. A detector cannot find most of those people, so part of every tracker's misses is set by the data before association starts, and the comparison between trackers is what carries the signal.
+
+Second, frame rates differ: MOT17-05 runs at 14 FPS and MOT17-13 at 25 FPS, the rest at 30. Any setting expressed in frames (how long a lost track survives, for example) must be converted from seconds per sequence, and real-time performance must be judged against each sequence's own frame rate.
+
+Third, scale varies by a factor of four. Median person height ranges from 84 px in MOT17-13 to 359 px in MOT17-11. Small people are where a reduced input size will hurt first, which is the trade-off the optimization step has to measure.
+
+### 3.2 Splits
+
+MOT17-09 is the development sequence: every threshold and setting is chosen on it alone. The other six are held out and are run once, with frozen settings, after development ends (D006). Results are reported per sequence and grouped by static versus moving camera, since a walk-around is filmed by a moving camera.
+
+### 3.3 Detection
+
+`python -m assetiq.detection` runs `yolo11n.pt` (COCO-pretrained, class `person`) on every frame at an input size of 640 and keeps boxes scoring 0.1 or more (D007, D008). YOLO returns 0-based corners; the code adds one pixel to x and y before saving, so cached detections use the same MOT convention as the ground truth. Each run folder holds the boxes, a per-frame timing file, a precision and recall table at score floors 0.1, 0.3 and 0.5, and a `meta.json` with the model, settings and library versions.
+
+Detection quality is measured frame by frame at IoU 0.5 with one-to-one Hungarian matching. Predictions that match a distractor class are removed first, following the MOTChallenge protocol, so a detector is not penalized for finding a static person or a reflection. Timing starts after 10 warm-up frames and covers decoding, preprocessing, inference and non-maximum suppression. Results are in [evaluation.md](evaluation.md).
+
+### 3.4 Planned comparison
 
 Detect once per detector configuration and cache the boxes. Run the IoU matcher, SORT, DeepSORT and ByteTrack on that cache (D004). Record IDF1, ID switches and MOTA alongside the sequence IDs and tracker settings.
 
-### 3.3 Planned runtime measurement
+### 3.5 Planned runtime measurement
 
 Measure decode, detection and tracking time separately, after a warm-up, on the MSI laptop (Intel i7-12700H, 16 GB RAM, NVIDIA RTX 3060 Laptop GPU with 6 GB). Report the processing rate in frames per second next to the source frame rate, so it is clear whether the pipeline keeps pace with live video. Each speed setting is reported together with its effect on IDF1.

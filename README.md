@@ -21,6 +21,6 @@ MOT17 tells us whether identities are preserved. It does not tell us anything ab
 
 ## Status
 
-Scope and data sources are documented. Detection, tracking and evaluation code is being added one verified step at a time; see [CHANGELOG.md](CHANGELOG.md).
+Scope, data sources, a MOT17 data audit and a cached YOLO detection run are in place. On an RTX 3060 laptop the detector processes 1080p frames at 32 to 40 FPS; early results are in [docs/evaluation.md](docs/evaluation.md). Tracking and identity evaluation are being added one verified step at a time; see [CHANGELOG.md](CHANGELOG.md).
 
 A later milestone will estimate market-specific repair-cost ranges against matched quotes or invoices.

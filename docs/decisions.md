@@ -75,3 +75,56 @@ References:
 - [Wojke et al., Simple Online and Realtime Tracking with a Deep Association Metric](https://arxiv.org/abs/1703.07402)
 - [Bewley et al., Simple Online and Realtime Tracking](https://arxiv.org/abs/1602.00763)
 - [Zhang et al., ByteTrack](https://arxiv.org/abs/2110.06864)
+
+## D005. Keep one MOT reader that stores boxes in the native format
+
+Status: Accepted, 2026-12-16.
+
+Two drafts of a MOT17 loader existed: one returned NumPy arrays and carried its own overlay code, the other returned pandas DataFrames and fed the benchmark. Keeping both would have meant two places to get the 1-based origin wrong.
+
+We kept a single module, `assetiq.mot`, built on pandas, because the ground truth is naturally a table that gets filtered by frame, class and track, and the tracker and metric code already expect DataFrames. Boxes stay in the MOT convention (top-left x, y, width, height, 1-based origin) inside every DataFrame, and only `to_xyxy_zero_based` converts them, right where they are drawn or matched. One conversion function means one place to test, and a unit test pins it: a box at MOT position (1, 1) must land on pixel (0, 0).
+
+The overlay is part of the same module because its job is to check the reader. If boxes drawn by our own conversion sit on the people in the image, the coordinate handling is right.
+
+## D006. Tune on MOT17-09 and hold out the other six training sequences
+
+Status: Accepted, 2026-12-16.
+
+MOT17's test labels are kept on the benchmark server, so all local evaluation uses the seven training sequences. The plan originally held out a single sequence. With an RTX 3060 available, detecting all seven costs minutes, which makes a single held-out sequence an unnecessary limitation.
+
+MOT17-09 is the development sequence. It is static, moderately crowded (10 people per frame on average) and has large, mostly visible people, so problems in our own code show up clearly instead of being buried in detector failures. All thresholds are chosen there. The other six sequences are run once with frozen settings. Four of them (05, 10, 11, 13) are filmed from a moving camera, the closest MOT17 gets to a walk-around, and results are reported separately for static and moving cameras.
+
+The cost is that development sees only one scene type. A setting tuned on a static camera might not suit a moving one; if that happens, the held-out results will show it, and it will be reported as a finding rather than fixed by retuning.
+
+References:
+
+- [Milan et al., MOT16: A Benchmark for Multi-Object Tracking](https://arxiv.org/abs/1603.00831)
+
+## D007. Detect with a COCO-pretrained YOLO11 nano model, without fine-tuning
+
+Status: Accepted, 2026-12-16.
+
+The course asks for YOLO or Faster R-CNN, and the tracking comparison needs one detector held constant. The question was which one, and whether to fine-tune it on MOT17 first.
+
+Faster R-CNN would have met the brief, but as a two-stage detector it is several times slower per frame, which works against the real-time requirement. Within YOLO, larger models (small, medium) trade speed for recall. Fine-tuning on MOT17 would raise recall too, but it would use the very sequences we evaluate on, and it would cost hours we do not have.
+
+We chose `yolo11n.pt` from Ultralytics, trained on COCO, used as is for class 0 (`person`). On the MSI's RTX 3060 at an input size of 640, network inference took 10 to 15 ms per frame and the full per-frame time, including reading the 1080p JPEG from disk, averaged 25 to 31 ms on the 30 FPS sequences. The detector alone therefore keeps pace with live video, which leaves room for tracking in the real-time budget.
+
+The price is recall. At a score floor of 0.1, recall ranged from 0.33 (MOT17-02) to 0.71 (MOT17-09). The low end matches what the audit predicted: MOT17-02's median scored person is only 26% visible, and MOT17-13's median person is 84 px tall in a 1920 px frame, which shrinks to about 28 px at an input size of 640. Absolute tracking scores will sit well below published MOT17 results that use stronger, fine-tuned detectors. That does not affect the comparison between trackers, which all receive the same boxes, and input size is the first lever the optimization step will test.
+
+Ultralytics is licensed under AGPL-3.0. That is compatible with a public academic repository, but a commercial AssetIQ would need an enterprise licence or a differently licensed detector. Phase B revisits this.
+
+References:
+
+- [Ultralytics YOLO11 documentation](https://docs.ultralytics.com/models/yolo11/)
+- [Ren et al., Faster R-CNN](https://arxiv.org/abs/1506.01497)
+
+## D008. Cache every detection scoring 0.1 or more
+
+Status: Accepted, 2026-12-16.
+
+Each tracker filters detections differently. SORT and DeepSORT ignore weak boxes, while ByteTrack's second matching pass exists precisely to use them. If the cache kept only confident boxes, ByteTrack would be compared with one hand tied.
+
+We store every box at 0.1 or above and let each tracker apply its own threshold at replay time. MOT17-09 shows what is at stake. Raising the floor from 0.1 to 0.5 lifts precision from 0.72 to 0.96 but drops recall from 0.71 to 0.60, so roughly one in six of the people the detector can find exists only as a weak box. Whether a tracker can use those boxes without being misled by the false ones is part of what the comparison measures.
+
+The cache costs little: about 5,000 to 15,000 rows per sequence in a CSV file, regenerated by one command and kept out of Git.
