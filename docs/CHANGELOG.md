@@ -4,6 +4,28 @@ Notable changes to AssetIQ are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `assetiq.engine`: one detect-and-track loop shared by the live demo and the dashboard, reading a MOT17 sequence, a video file or a webcam, plus detect-once replays for comparing trackers.
+- Webcam input for `assetiq.live` (`--source 0`), with `--mirror` and `--max-frames`.
+- Local Streamlit dashboard (`streamlit run app/dashboard.py`): live runs scored against the stored benchmark on MOT17, all four trackers compared on one detection pass, and the experiment results as interactive charts.
+- `assetiq.dashboard_data`: sequence discovery, metric loading, ground-truth scoring and browser-playable H.264 video for the dashboard.
+- `CLAUDE.md` with the repository layout, commands, working rules, house style and a summary of decisions D001 to D016.
+- `docs/dashboard.md`, the dashboard guide, and a repository layout table in the README.
+- `dashboard` extra in `pyproject.toml`, and decisions D014 (shared engine with webcam input), D015 (Streamlit, with H.264 through imageio-ffmpeg) and D016 (local only).
+- `assetiq.dashboard_theme`: one `PALETTE` for the theme, charts and KPI cards, benchmark comparisons that always carry an arrow and a word, and the card styles.
+- Dashboard pages under `app/views/`, declared with `st.navigation` in Track, Research and Learn sections, with shared helpers in `app/ui.py`, an SVG logo and favicon in `app/assets/`, and a status block listing what is loaded.
+- `tests/test_dashboard.py`: a headless AppTest check that every page renders, plus tests of the comparison rules.
+- A Design section in `docs/dashboard.md` and decision D017 (inspection palette and colour-independent meaning).
+
+### Changed
+
+- `assetiq.live` now runs through `assetiq.engine`, and skips window cleanup with `--no-window`.
+- The dashboard follows an inspection palette drawn from safety colours (graphite sidebar, teal primary, safety amber for review, red for worse or damage, green for better or pass) set in `.streamlit/config.toml`. Every page opens with KPI cards judged against a benchmark, followed by one card per question.
+- On the Live run page the video stays fixed at the top while the frame-by-frame numbers scroll in their own card below it.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

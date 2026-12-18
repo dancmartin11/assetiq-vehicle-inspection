@@ -191,3 +191,43 @@ We keep two trackers for the vehicle work. DeepSORT is the primary candidate, be
 The appearance model is the clearest upgrade. Our DeepSORT won on moving cameras with an ImageNet ResNet-18 at a cosine threshold tuned for a different network (D009), so its result is a lower bound. For pedestrians, a re-identification network such as OSNet is the natural replacement. For defects, the descriptor will have to be learned or adapted on damage crops, since two scratches can look alike while the panel around them does not. Camera motion compensation, which estimates the global image motion between frames and removes it before the Kalman prediction, is the second upgrade to test, and could help SORT and ByteTrack as much as appearance helped DeepSORT.
 
 These conclusions rest on six sequences of about 300 to 525 processed frames each, scored with our own preprocessing rather than TrackEval (D011). They decide where to start the vehicle phase. They do not support a claim about which tracker is best on MOT17.
+
+## D014. Share one detect-and-track engine, and accept a webcam as a source
+
+Status: Accepted, 2026-12-17.
+
+After the presentation, the next step was to test the trackers on a camera and through a dashboard. Both need the loop that `live.py` already ran: detect, track, time the step, draw the result. Copying that loop into a dashboard would have given two versions that could drift apart, and a dashboard whose numbers disagree with the benchmark would be worse than none.
+
+We moved the loop into `assetiq.engine`, which both `live.py` and the dashboard import. It reads a MOT17 sequence folder, a video file or a camera, where a bare number such as `0` is taken as a camera index and opened through DirectShow on Windows. It keeps every track in MOT format, so a run on a MOT17 sequence can still be scored against ground truth. For comparing trackers it also offers a detect-once path that caches the boxes and replays each tracker on them, the same design as the benchmark (D004). We considered running `live.py` as a subprocess from the dashboard, but it would have hidden the tracks and timings the dashboard needs to show.
+
+`live.py` now holds only argument parsing and drawing. The check that the engine matches the benchmark is a full MOT17-09 run with SORT at the frozen setting, which should land within 0.01 of the stored IDF1 of 0.598. Cached boxes are rounded to two decimals, so an exact match is not expected.
+
+## D015. Build the dashboard in Streamlit, and write video through imageio-ffmpeg
+
+Status: Accepted, 2026-12-17.
+
+The dashboard has to run a tracker live, compare all four on one clip, and chart the stored experiments, from the same Python package. Streamlit covers tabs, an image that updates every frame, Altair charts, tables with help text and file upload without leaving Python. Gradio suits a single model demo better than a multi-tab analysis, and a FastAPI backend with a React front end would give more control for several times the code.
+
+One gap showed up in A6: OpenCV on this Windows build writes only mp4v, which browsers will not play. The dashboard writes its videos through the ffmpeg binary bundled with imageio-ffmpeg, encoded as H.264. YOLO and the appearance model are loaded once per process, and the state of a live run is kept in the session, so pressing Stop ends a run cleanly and keeps its results. A live run blocks its own tab until it ends, so the other tabs are drawn before it starts.
+
+The page lives in `app/dashboard.py`, not at the repository root. Streamlit runs a script from any folder, so the choice is about the repository: `src/assetiq` stays a library without interface code, the root stays limited to project files, and a later `app/pages/` folder for more pages would sit where Streamlit expects it, next to the script. The one file that must stay at the root is `.streamlit/config.toml`, because Streamlit reads it from the folder the command runs in. The dashboard is therefore started from the root, which is also where its relative `data/` and `results/` paths point.
+
+## D016. Run the dashboard locally only
+
+Status: Accepted, 2026-12-17.
+
+A hosted deployment on Streamlit Community Cloud was the alternative. It would have run on a CPU at a few frames per second, reached the webcam only through the browser, and MOT17 frames are licensed for non-commercial use and must not be redistributed. Daniel chose to run the dashboard on the MSI laptop, where it uses the RTX 3060 and the camera directly. The Deploy button is hidden in `.streamlit/config.toml`. Results are shared as screen recordings or the saved H.264 videos.
+
+## D017. Give the dashboard an inspection palette, and never let colour carry meaning alone
+
+Status: Accepted, 2026-12-18.
+
+The first dashboard worked, but it read like a notebook: four tabs, Streamlit's default metrics, and charts in their stock colours, where the colour of a tracker and the colour of an improvement could mean anything. A reader could not tell at a glance whether a number had gone the right way, and the deltas leaned on green and red, which about one man in twelve cannot reliably tell apart. A live run also pushed the video down the page every time the frame numbers refreshed, so the one thing worth watching kept moving.
+
+The first restyle used a fintech palette: a navy sidebar, blue for trust, emerald and rose for gains and losses. It fixed the layout but borrowed its meaning from finance, and it was the same palette as another project in this portfolio. AssetIQ is used by an inspector deciding whether a panel is damaged and whether a draft report can be signed, so the colours should come from that world. Safety signs under ISO 3864-1 already teach red for danger, yellow for caution and green for a safe condition. The palette now follows them: a graphite sidebar that reads as a tool, teal as the primary accent for precision and technology, safety amber for anything that needs review, red only for worse results, damage or failure, and green for better, validated or pass. Red and green are reserved for status, so no tracker uses them. We kept the dashboard inside Streamlit rather than building a custom front end, which would have given up the single Python package that D014 and D015 rely on.
+
+Every judgement carries three signals, as WCAG 2.2 success criterion 1.4.1 requires. A comparison chip reads `▲ better +0.021`: the arrow follows the sign, the word gives the verdict, the colour repeats it, and fewer ID switches shows as `▼ better`. Status lines use ● and ○ with words, the settings note ● and ■, and the winners table names the winner in a column. Text keeps AA contrast: teal buttons use the darker `#0F766E` (5.5:1 with white text), and amber, green and red text use darker shades. A palette validator that simulates the three common colour-vision deficiencies picked the tracker colours. Blue and indigo for SORT fell to ΔE 6.3 against teal for tritanopes; violet passed, and teal, amber and violet stay 13.6 or more apart, with the grey baseline at least 12.5 from each. The same check puts red and green at 5.0 for deuteranopes, which is the evidence for the arrows and words.
+
+The colours live in `.streamlit/config.toml`, including a `[theme.sidebar]` section, and in a `PALETTE` constant in `assetiq.dashboard_theme` that the charts, KPI cards and badges read. The CSS is a short block for the background, the card shadow and the chips. The tabs became pages declared with `st.navigation` and grouped into Track, Research and Learn, with a status block listing what is loaded. They live in `app/views/`, which replaces the `app/pages/` folder D015 anticipated: Streamlit gives a `pages/` folder its own automatic behaviour, and the name would suggest it is in use. Every page opens with KPI cards judged against a benchmark (the stored run, real time, or the IoU matcher), followed by one card per question with a line on how to read it. On the Live run page the video card is fixed under the toolbar and the frame-by-frame numbers scroll inside a card of fixed height below it.
+
+No metric, threshold or computation changed; the two new helpers in `dashboard_data` only group stored results for the new cards. The verification is `tests/test_dashboard.py`, which renders every page headless with AppTest and checks that comparisons judge direction correctly and always carry an arrow and a word, plus the MOT17-09 validation run from D014, which must still land within 0.01 IDF1 of 0.598.

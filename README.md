@@ -26,3 +26,26 @@ The MOT17 benchmark is complete. Settings were chosen on one sequence, MOT17-09,
 The held-out run changed the conclusion. SORT, the best tracker on the development sequence, came last on average. ByteTrack won both static scenes, and DeepSORT won all four moving-camera scenes. On MOT17-13, the plain overlap matcher created 309 identities for 110 people, almost three per person, while DeepSORT created 59. A walk-around inspection is filmed by a moving camera, so the vehicle phase starts from DeepSORT, with ByteTrack as the fast fallback (D013). Full tables are in [docs/evaluation.md](docs/evaluation.md) and the history in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 A later milestone will estimate market-specific repair-cost ranges against matched quotes or invoices.
+
+## Dashboard
+
+A local Streamlit dashboard runs the four trackers on a webcam, a video file or a MOT17 sequence, compares them on one detection pass, and charts the stored benchmark results.
+
+```powershell
+pip install -e ".[dashboard]"
+streamlit run app/dashboard.py
+```
+
+Run it from the repository root. A MOT17 sequence run to the end at the frozen setting is checked against the stored benchmark score, so the dashboard doubles as a check that the live pipeline still matches the tables. It runs locally only (D016), because it needs the GPU and MOT17 frames may not be redistributed. The live demo also takes a webcam: `python -m assetiq.live --source 0 --method deepsort --mirror`. The full guide, with the five checks worth running, is in [docs/dashboard.md](docs/dashboard.md).
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/assetiq/` | The package: MOT17 reader, detection, trackers, evaluation, visualization, the shared engine |
+| `app/` | The Streamlit dashboard: entry point, pages in `app/views/`, logo in `app/assets/` |
+| `notebooks/` | The walkthrough of the MOT17 benchmark |
+| `scripts/` | `reproduce.ps1`, which rebuilds every result |
+| `tests/` | Unit tests |
+| `docs/` | Decisions, methodology, evaluation, concepts, the dashboard guide and the changelog |
+| `data/`, `results/` | Local datasets and outputs, not committed |
