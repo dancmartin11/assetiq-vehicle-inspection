@@ -33,6 +33,12 @@ notebook = [
     "matplotlib>=3.8",
 ]
 
+dashboard = [
+    "streamlit>=1.50",
+    "altair>=5",
+    "imageio-ffmpeg>=0.5",
+]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

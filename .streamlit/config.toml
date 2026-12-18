@@ -1,0 +1,47 @@
+# Local dashboard settings; see https://docs.streamlit.io/develop/api-reference/configuration/config.toml
+
+[server]
+headless = false
+# MOT17-sized clips and phone recordings exceed the 200 MB default
+maxUploadSize = 2048
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Hide the Deploy button: this dashboard runs locally (decision D016)
+toolbarMode = "viewer"
+
+# Colours mirror PALETTE in src/assetiq/dashboard_theme.py; change both together (D017)
+[theme]
+base = "light"
+# The darker teal keeps white button text at AA contrast; charts use the brighter #0D9488
+primaryColor = "#0F766E"
+backgroundColor = "#F3F4F6"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#111827"
+borderColor = "#E5E7EB"
+dataframeHeaderBackgroundColor = "#F3F4F6"
+linkColor = "#0F766E"
+greenColor = "#16A34A"
+greenTextColor = "#15803D"
+redColor = "#DC2626"
+redTextColor = "#B91C1C"
+yellowColor = "#F59E0B"
+yellowTextColor = "#B45309"
+grayColor = "#A8B0BC"
+grayTextColor = "#4B5563"
+chartCategoricalColors = ["#0D9488", "#F59E0B", "#7C3AED", "#A8B0BC"]
+font = "sans serif"
+baseRadius = "medium"
+showWidgetBorder = true
+showSidebarBorder = false
+
+# Graphite sidebar; the lighter teal keeps selected controls visible on it
+[theme.sidebar]
+backgroundColor = "#1F2937"
+secondaryBackgroundColor = "#374151"
+textColor = "#E5E7EB"
+primaryColor = "#2DD4BF"
+borderColor = "#374151"
+grayTextColor = "#9CA3AF"
