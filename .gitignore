@@ -24,3 +24,6 @@ __pycache__/
 
 # Results from evaluation runs
 /results/
+
+# Academic presentations
+*.pptx
